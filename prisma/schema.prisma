@@ -42,6 +42,7 @@ enum ModuleType {
   team
   settings
   locations
+  mapInteractions
 }
 
 enum ActionType {
@@ -196,6 +197,7 @@ model User {
   clients       Client[]      @relation("AssignedAgentClients")
   inquiries     Inquiry[]     @relation("AssignedAgentInquiries")
   auditLogs     AuditLog[]
+  reviewedRecoveryRequests PasswordRecoveryRequest[] @relation("ReviewedRecoveryRequests")
 
   @@map("admin_users")
 }
@@ -261,10 +263,11 @@ model District {
 
 model Property {
   id                  String             @id @default(uuid())
-  code                String             @unique // e.g. ESH-1001
+  code                String             @unique // e.g. ESH-1001 or SPL National Address (RRRD2929)
+  licenseNumber       String?            // Advertising/contract license number (رقم ترخيص الإعلان/المنصة)
   title               String
   shortDescription    String
-  fullDescription     String
+  fullDescription     String?
   category            PropertyCategory
   purpose             PropertyPurpose
   status              PropertyStatus     @default(PUBLISHED)
@@ -285,6 +288,7 @@ model Property {
   streetAddress       String?
   latitude            Float?
   longitude           Float?
+  googleMapsUrl       String?
 
   provinceId          String?
   cityId              String?
@@ -333,6 +337,7 @@ model Property {
   appointments         Appointment[]
   inquiries            Inquiry[]
   clients              Client[]          @relation("InterestedProperty")
+  mapInteractions      PropertyMapInteraction[]
 
   @@index([category, status])
   @@index([purpose, status])
@@ -389,11 +394,23 @@ model Appointment {
 // CLIENTS & CRM
 // ==========================================
 
+enum PasswordRecoveryStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+  EXPIRED
+}
+
 model Client {
   id                   String               @id @default(uuid())
   name                 String
-  phone                String
-  email                String?
+  firstName            String?
+  lastName             String?
+  region               String?
+  phone                String               @unique
+  email                String?              @unique
+  passwordHash         String?
   status               LeadStatus           @default(NEW)
   source               LeadSource           @default(WEBSITE_INQUIRY)
   budgetMin            Decimal?             @db.Decimal(14, 2)
@@ -410,10 +427,35 @@ model Client {
   interestedProperty   Property?            @relation("InterestedProperty", fields: [interestedPropertyId], references: [id])
   assignedEmployee     User?                @relation("AssignedAgentClients", fields: [assignedEmployeeId], references: [id])
   timeline             ClientTimelineEvent[]
+  recoveryRequests     PasswordRecoveryRequest[]
+  mapInteractions      PropertyMapInteraction[]
 
   @@index([status])
   @@index([phone])
   @@map("clients")
+}
+
+model PasswordRecoveryRequest {
+  id                  String                 @id @default(uuid())
+  clientId            String
+  requestedEmail      String
+  requestedPhone      String?
+  status              PasswordRecoveryStatus @default(PENDING)
+  reviewedByUserId    String?
+  reviewedAt          DateTime?
+  adminNotes          String?
+  resetToken          String?                @unique
+  resetTokenExpiresAt DateTime?
+  usedAt              DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  client              Client                 @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  reviewedByUser      User?                  @relation("ReviewedRecoveryRequests", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+  @@index([status])
+  @@map("password_recovery_requests")
 }
 
 model ClientTimelineEvent {
@@ -429,6 +471,21 @@ model ClientTimelineEvent {
 
   @@index([clientId])
   @@map("client_timeline_events")
+}
+
+model PropertyMapInteraction {
+  id         String   @id @default(uuid())
+  clientId   String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  client     Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([propertyId])
+  @@index([createdAt])
+  @@map("property_map_interactions")
 }
 
 // ==========================================

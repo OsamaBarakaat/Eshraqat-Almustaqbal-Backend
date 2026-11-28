@@ -131,16 +131,19 @@ export class PropertiesService {
       select: { code: true },
     });
 
-    if (!lastProperty || !lastProperty.code.startsWith("ESH-")) {
-      return "ESH-1001";
+    if (!lastProperty || !lastProperty.code) {
+      return "ESHQ1001";
     }
 
-    const numericPart = parseInt(lastProperty.code.replace("ESH-", ""), 10);
-    if (isNaN(numericPart)) {
-      return `ESH-${Date.now().toString().slice(-4)}`;
+    const matches = lastProperty.code.match(/\d+$/);
+    if (!matches) {
+      return `ESHQ${Math.floor(1000 + Math.random() * 9000)}`;
     }
 
-    return `ESH-${numericPart + 1}`;
+    const numericPart = parseInt(matches[0], 10);
+    const prefix = lastProperty.code.replace(/\d+$/, "");
+    const finalPrefix = prefix.length === 4 ? prefix.toUpperCase() : "ESHQ";
+    return `${finalPrefix}${numericPart + 1}`;
   }
 
   private async generateUniqueSlug(baseText: string, currentId?: string): Promise<string> {
@@ -218,7 +221,11 @@ export class PropertiesService {
 
     if (category) where.category = category;
     if (purpose) where.purpose = purpose;
-    if (status) where.status = status;
+    if (status) {
+      where.status = status;
+    } else if ((query as any).statuses && Array.isArray((query as any).statuses)) {
+      where.status = { in: (query as any).statuses };
+    }
     if (featured !== undefined) where.featured = String(featured) === "true";
 
     // 2. Hybrid location filtering (matching cityId OR textual city name)
@@ -267,13 +274,17 @@ export class PropertiesService {
 
     if (provinceId) where.provinceId = provinceId;
 
-    if (andConditions.length > 0) {
-      where.AND = andConditions;
+    if (String(hasDiscount) === "true") {
+      andConditions.push({
+        OR: [
+          { discountPercentage: { gt: 0 } },
+          { originalPrice: { not: null, gt: 0 } },
+        ],
+      });
     }
 
-    if (String(hasDiscount) === "true") {
-      where.originalPrice = { not: null };
-      where.discountPercentage = { gt: 0 };
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     if (minPrice !== undefined || maxPrice !== undefined) {
@@ -330,7 +341,7 @@ export class PropertiesService {
 
   // ================= CREATE PROPERTY =================
   async create(dto: CreatePropertyDto) {
-    const code = dto.code || (await this.generateUniqueCode());
+    const code = dto.code ? dto.code.trim().toUpperCase() : (await this.generateUniqueCode());
     const slug = dto.slug
       ? await this.generateUniqueSlug(dto.slug)
       : await this.generateUniqueSlug(dto.title);
@@ -365,9 +376,10 @@ export class PropertiesService {
     return this.prisma.property.create({
       data: {
         code,
+        licenseNumber: dto.licenseNumber?.trim() || null,
         title: dto.title,
         shortDescription: dto.shortDescription,
-        fullDescription: dto.fullDescription,
+        fullDescription: dto.fullDescription || null,
         category: dto.category,
         purpose: dto.purpose,
         status: dto.status || PropertyStatus.PUBLISHED,
@@ -385,6 +397,7 @@ export class PropertiesService {
         streetAddress: dto.streetAddress,
         latitude: dto.latitude,
         longitude: dto.longitude,
+        googleMapsUrl: dto.googleMapsUrl,
 
         provinceId: dto.provinceId,
         cityId: dto.cityId,
@@ -434,14 +447,22 @@ export class PropertiesService {
 
     // Discount calculations
     let calculatedPrice = dto.price ?? Number(existing.price);
-    let originalPrice = dto.originalPrice;
-    let discountPercentage = dto.discountPercentage;
+    let originalPrice =
+      dto.originalPrice !== undefined
+        ? dto.originalPrice
+        : existing.originalPrice
+        ? Number(existing.originalPrice)
+        : undefined;
+    let discountPercentage =
+      dto.discountPercentage !== undefined
+        ? dto.discountPercentage
+        : existing.discountPercentage ?? undefined;
 
     if (originalPrice && discountPercentage && discountPercentage > 0) {
-      calculatedPrice = Math.round(originalPrice * (1 - discountPercentage / 100));
-    } else if (originalPrice && calculatedPrice && originalPrice > calculatedPrice) {
-      discountPercentage = Math.round(((originalPrice - calculatedPrice) / originalPrice) * 100);
-    } else {
+      calculatedPrice = Math.round(Number(originalPrice) * (1 - discountPercentage / 100));
+    } else if (originalPrice && calculatedPrice && Number(originalPrice) > Number(calculatedPrice)) {
+      discountPercentage = Math.round(((Number(originalPrice) - Number(calculatedPrice)) / Number(originalPrice)) * 100);
+    } else if (dto.originalPrice === null || dto.originalPrice === 0) {
       originalPrice = null as unknown as number;
       discountPercentage = null as unknown as number;
     }
@@ -466,9 +487,11 @@ export class PropertiesService {
       return tx.property.update({
         where: { id },
         data: {
+          ...(dto.code && { code: dto.code.trim().toUpperCase() }),
+          ...(dto.licenseNumber !== undefined && { licenseNumber: dto.licenseNumber?.trim() || null }),
           ...(dto.title && { title: dto.title }),
           ...(dto.shortDescription && { shortDescription: dto.shortDescription }),
-          ...(dto.fullDescription && { fullDescription: dto.fullDescription }),
+          ...(dto.fullDescription !== undefined && { fullDescription: dto.fullDescription || null }),
           ...(dto.category && { category: dto.category }),
           ...(dto.purpose && { purpose: dto.purpose }),
           ...(dto.status && { status: dto.status }),
@@ -485,6 +508,7 @@ export class PropertiesService {
           ...(dto.streetAddress !== undefined && { streetAddress: dto.streetAddress }),
           ...(dto.latitude !== undefined && { latitude: dto.latitude }),
           ...(dto.longitude !== undefined && { longitude: dto.longitude }),
+          ...(dto.googleMapsUrl !== undefined && { googleMapsUrl: dto.googleMapsUrl }),
 
           ...(dto.provinceId !== undefined && { provinceId: dto.provinceId }),
           ...(dto.cityId !== undefined && { cityId: dto.cityId }),
@@ -552,9 +576,16 @@ export class PropertiesService {
 
   // ================= PUBLIC WEBSITE METHODS =================
   async findPublicProperties(query: QueryPropertiesDto) {
-    // Only published properties for public website
-    const modifiedQuery = { ...query, status: PropertyStatus.PUBLISHED };
-    return this.findAll(modifiedQuery);
+    // If a specific status is queried, respect it.
+    // Otherwise, show all public-facing properties: PUBLISHED, SOLD, RENTED (keep sold/rented always visible)
+    if (query.status) {
+      return this.findAll(query);
+    }
+    const modifiedQuery = {
+      ...query,
+      statuses: [PropertyStatus.PUBLISHED, PropertyStatus.SOLD, PropertyStatus.RENTED],
+    };
+    return this.findAll(modifiedQuery as any);
   }
 
   async findBySlug(slug: string) {
@@ -568,7 +599,10 @@ export class PropertiesService {
       include: this.defaultIncludes,
     });
 
-    if (!property || property.status !== PropertyStatus.PUBLISHED) {
+    if (
+      !property ||
+      !([PropertyStatus.PUBLISHED, PropertyStatus.SOLD, PropertyStatus.RENTED] as PropertyStatus[]).includes(property.status)
+    ) {
       throw new NotFoundException("العقار المطلوب غير متوفر حالياً");
     }
 
@@ -583,7 +617,10 @@ export class PropertiesService {
 
   async getFeatured() {
     return this.prisma.property.findMany({
-      where: { status: PropertyStatus.PUBLISHED, featured: true },
+      where: {
+        status: { in: [PropertyStatus.PUBLISHED, PropertyStatus.SOLD, PropertyStatus.RENTED] },
+        featured: true,
+      },
       include: this.defaultIncludes,
       take: 8,
       orderBy: { createdAt: "desc" },
@@ -593,7 +630,7 @@ export class PropertiesService {
   async getDiscountOffers() {
     return this.prisma.property.findMany({
       where: {
-        status: PropertyStatus.PUBLISHED,
+        status: { in: [PropertyStatus.PUBLISHED, PropertyStatus.SOLD, PropertyStatus.RENTED] },
         originalPrice: { not: null },
         discountPercentage: { gt: 0 },
       },

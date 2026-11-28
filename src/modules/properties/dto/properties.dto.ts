@@ -10,6 +10,7 @@ import {
   ValidateNested,
   Min,
   Max,
+  Matches,
 } from "class-validator";
 import { Type } from "class-transformer";
 import { PropertyCategory, PropertyPurpose, PropertyStatus, FurnishingStatus } from "@prisma/client";
@@ -38,10 +39,16 @@ export class PropertyImageDto {
 }
 
 export class CreatePropertyDto {
-  @ApiPropertyOptional({ example: "ESH-1045" })
+  @ApiPropertyOptional({ example: "RRRD2929", description: "العنوان الوطني (4 أحرف و 4 أرقام)" })
   @IsString()
   @IsOptional()
   code?: string;
+
+  @ApiPropertyOptional({ example: "7200123456", description: "رقم ترخيص الإعلان العقاري (10 أرقام فقط)" })
+  @IsString()
+  @IsOptional()
+  @Matches(/^\d{10}$/, { message: "رقم ترخيص الإعلان العقاري يجب أن يتكون من 10 أرقام فقط" })
+  licenseNumber?: string;
 
   @ApiProperty({ example: "فيلا مودرن فاخرة بحي النرجس" })
   @IsString()
@@ -53,10 +60,10 @@ export class CreatePropertyDto {
   @IsNotEmpty()
   shortDescription: string;
 
-  @ApiProperty({ example: "<p>تفاصيل الفيلا بالكامل...</p>" })
+  @ApiPropertyOptional({ example: "<p>تفاصيل الفيلا بالكامل...</p>" })
   @IsString()
-  @IsNotEmpty()
-  fullDescription: string;
+  @IsOptional()
+  fullDescription?: string;
 
   @ApiProperty({ enum: PropertyCategory, example: PropertyCategory.RESIDENTIAL })
   @IsEnum(PropertyCategory)
@@ -142,6 +149,11 @@ export class CreatePropertyDto {
   @IsNumber()
   @IsOptional()
   longitude?: number;
+
+  @ApiPropertyOptional({ example: "https://maps.google.com/?q=24.7136,46.6753" })
+  @IsString()
+  @IsOptional()
+  googleMapsUrl?: string;
 
   @ApiPropertyOptional()
   @IsString()
