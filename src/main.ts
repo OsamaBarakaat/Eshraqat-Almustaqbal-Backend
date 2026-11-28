@@ -28,6 +28,8 @@ async function bootstrap() {
         "http://localhost:3001",
         "https://eshraqat-almustaqbal.vercel.app",
         "https://eshraqat-al-mustaqbal-dashboard.vercel.app",
+        "https://eshraqatalmustaqbal.com",
+        "https://www.eshraqatalmustaqbal.com",
       ];
 
   app.enableCors({
