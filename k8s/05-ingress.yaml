@@ -1,6 +1,6 @@
 # ==============================================================================
-# Traefik Ingress for Backend API (/api/v1, /api/docs, /uploads) & Supabase (/supabase)
-# Domain: eshraqatalmustaqbal.com
+# Traefik Ingress for Backend API (/api/v1, /api/docs, /uploads) & Supabase
+# Domain: eshraqatalmustaqbal.com + Supabase Studio UI hostnames
 # ==============================================================================
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -122,6 +122,46 @@ spec:
       http:
         paths:
           - path: /supabase
+            pathType: Prefix
+            backend:
+              service:
+                name: supabase-kong
+                port:
+                  number: 8000
+---
+# Direct Browser Access for Supabase Studio UI
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: supabase-studio-ingress
+  namespace: eshraqat
+  annotations:
+    cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    traefik.ingress.kubernetes.io/router.entrypoints: "web,websecure"
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - supabase.79.72.6.51.sslip.io
+      secretName: supabase-sslip-tls-secret
+    - hosts:
+        - supabase.eshraqatalmustaqbal.com
+      secretName: supabase-custom-tls-secret
+  rules:
+    - host: supabase.79.72.6.51.sslip.io
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: supabase-kong
+                port:
+                  number: 8000
+    - host: supabase.eshraqatalmustaqbal.com
+      http:
+        paths:
+          - path: /
             pathType: Prefix
             backend:
               service:
