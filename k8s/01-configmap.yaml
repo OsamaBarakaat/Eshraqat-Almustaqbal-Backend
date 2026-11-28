@@ -8,12 +8,12 @@ data:
   WEBSITE_DOMAIN: "eshraqatalmustaqbal.com"
   DASHBOARD_DOMAIN: "eshraqatalmustaqbal.com"
   API_DOMAIN: "eshraqatalmustaqbal.com"
-  SUPABASE_DOMAIN: "eshraqatalmustaqbal.com"
+  SUPABASE_DOMAIN: "supabase.eshraqatalmustaqbal.com"
 
   SITE_URL: "https://eshraqatalmustaqbal.com"
-  API_EXTERNAL_URL: "https://eshraqatalmustaqbal.com/supabase"
-  SUPABASE_PUBLIC_URL: "https://eshraqatalmustaqbal.com/supabase"
-  SUPABASE_URL: "https://eshraqatalmustaqbal.com/supabase"
+  API_EXTERNAL_URL: "https://supabase.eshraqatalmustaqbal.com"
+  SUPABASE_PUBLIC_URL: "https://supabase.eshraqatalmustaqbal.com"
+  SUPABASE_URL: "https://supabase.eshraqatalmustaqbal.com"
   CORS_ORIGIN: "https://eshraqatalmustaqbal.com,https://www.eshraqatalmustaqbal.com"
 
   # ---- Backend Runtime Configuration ----
