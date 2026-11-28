@@ -59,6 +59,7 @@ enum PropertyCategory {
   RESIDENTIAL
   COMMERCIAL
   AGRICULTURAL
+  MIXED_USE
 }
 
 enum PropertyPurpose {
@@ -269,6 +270,7 @@ model Property {
   shortDescription    String
   fullDescription     String?
   category            PropertyCategory
+  type                String?            // Property type: e.g. شقة، فيلا، دور، مكتب، محل، إلخ
   purpose             PropertyPurpose
   status              PropertyStatus     @default(PUBLISHED)
 
