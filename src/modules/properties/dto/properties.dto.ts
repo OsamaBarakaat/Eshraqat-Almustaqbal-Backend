@@ -70,6 +70,11 @@ export class CreatePropertyDto {
   @IsNotEmpty()
   category: PropertyCategory;
 
+  @ApiPropertyOptional({ example: "فيلا", description: "نوع العقار (شقة، فيلا، مكتب، محل، ...)" })
+  @IsString()
+  @IsOptional()
+  type?: string;
+
   @ApiProperty({ enum: PropertyPurpose, example: PropertyPurpose.SALE })
   @IsEnum(PropertyPurpose)
   @IsNotEmpty()
@@ -296,6 +301,11 @@ export class QueryPropertiesDto extends PaginationQueryDto {
   @IsEnum(PropertyCategory)
   @IsOptional()
   category?: PropertyCategory;
+
+  @ApiPropertyOptional({ description: "Filter by property type (شقة، فيلا، مكتب، ...)" })
+  @IsString()
+  @IsOptional()
+  type?: string;
 
   @ApiPropertyOptional({ enum: PropertyPurpose })
   @IsEnum(PropertyPurpose)

@@ -183,6 +183,7 @@ export class PropertiesService {
       limit = 20,
       search,
       category,
+      type,
       purpose,
       status,
       hasDiscount,
@@ -220,6 +221,7 @@ export class PropertiesService {
     }
 
     if (category) where.category = category;
+    if (type && type !== "ALL") where.type = type;
     if (purpose) where.purpose = purpose;
     if (status) {
       where.status = status;
@@ -381,6 +383,7 @@ export class PropertiesService {
         shortDescription: dto.shortDescription,
         fullDescription: dto.fullDescription || null,
         category: dto.category,
+        type: dto.type || null,
         purpose: dto.purpose,
         status: dto.status || PropertyStatus.PUBLISHED,
         price: calculatedPrice,
@@ -493,6 +496,7 @@ export class PropertiesService {
           ...(dto.shortDescription && { shortDescription: dto.shortDescription }),
           ...(dto.fullDescription !== undefined && { fullDescription: dto.fullDescription || null }),
           ...(dto.category && { category: dto.category }),
+          ...(dto.type !== undefined && { type: dto.type || null }),
           ...(dto.purpose && { purpose: dto.purpose }),
           ...(dto.status && { status: dto.status }),
           price: calculatedPrice,
