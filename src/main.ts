@@ -21,21 +21,32 @@ async function bootstrap() {
   );
 
   // Enable CORS
-  const allowedOrigins = process.env.CORS_ORIGIN
+  const defaultOrigins = [
+    "http://localhost:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3000",
+    "http://127.0.0.1:3001",
+    "https://eshraqat-almustaqbal.vercel.app",
+    "https://eshraqat-al-mustaqbal-dashboard.vercel.app",
+    "https://eshraqatalmustaqbal.com",
+    "https://www.eshraqatalmustaqbal.com",
+    "https://dashboard.eshraqatalmustaqbal.com",
+  ];
+  const envOrigins = process.env.CORS_ORIGIN
     ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim())
-    : [
-        "http://localhost:3000",
-        "http://localhost:3001",
-        "https://eshraqat-almustaqbal.vercel.app",
-        "https://eshraqat-al-mustaqbal-dashboard.vercel.app",
-        "https://eshraqatalmustaqbal.com",
-        "https://www.eshraqatalmustaqbal.com",
-      ];
+    : [];
+  const allowedOrigins = Array.from(new Set([...defaultOrigins, ...envOrigins]));
 
   app.enableCors({
     origin: (origin, callback) => {
       // Allow requests with no origin (like mobile apps, curl, Swagger)
       if (!origin) return callback(null, true);
+
+      // Always permit local development hosts
+      if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return callback(null, true);
+      }
+
       const isAllowed = allowedOrigins.some((allowed) => {
         if (allowed === "*") return true;
         if (allowed.includes("*")) {

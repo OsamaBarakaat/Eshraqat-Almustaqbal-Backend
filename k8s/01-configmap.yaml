@@ -14,7 +14,7 @@ data:
   API_EXTERNAL_URL: "https://supabase.eshraqatalmustaqbal.com"
   SUPABASE_PUBLIC_URL: "https://supabase.eshraqatalmustaqbal.com"
   SUPABASE_URL: "https://supabase.eshraqatalmustaqbal.com"
-  CORS_ORIGIN: "https://eshraqatalmustaqbal.com,https://www.eshraqatalmustaqbal.com"
+  CORS_ORIGIN: "https://eshraqatalmustaqbal.com,https://www.eshraqatalmustaqbal.com,https://dashboard.eshraqatalmustaqbal.com,https://eshraqat-almustaqbal.vercel.app,https://eshraqat-al-mustaqbal-dashboard.vercel.app,http://localhost:3000,http://localhost:3001"
 
   # ---- Backend Runtime Configuration ----
   NODE_ENV: "production"
