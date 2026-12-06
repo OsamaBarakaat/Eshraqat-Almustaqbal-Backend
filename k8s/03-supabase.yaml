@@ -1,4 +1,4 @@
-# ==============================================================================
+﻿# ==============================================================================
 # Self-Hosted Supabase Stack for Kubernetes (k3s)
 # Includes: PostgreSQL, GoTrue (Auth), PostgREST, Storage API + Imgproxy,
 #           postgres-meta, Supabase Studio, Kong Gateway, and Bucket Init Job
@@ -371,7 +371,13 @@ spec:
       initContainers:
         - name: wait-for-db
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z supabase-db 5432; do sleep 2; done"]
+          command: ["sh", "-c", "until nc -z supabase-db 5432 && nc -z supabase-rest 3000; do sleep 2; done"]
+        - name: fix-storage-permissions
+          image: busybox:1.36
+          command: ["sh", "-c", "mkdir -p /var/lib/storage && chown -R 1000:1000 /var/lib/storage && chmod -R 755 /var/lib/storage"]
+          volumeMounts:
+            - name: storage-data
+              mountPath: /var/lib/storage
       containers:
         - name: storage
           image: supabase/storage-api:v1.19.1
